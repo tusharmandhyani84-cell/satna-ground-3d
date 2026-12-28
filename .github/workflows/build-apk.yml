@@ -20,6 +20,7 @@ jobs:
           curl -sL -o satna-godot-game/textures/brick_diffuse.jpg "$BASE/brick_diffuse.jpg"
           curl -sL -o satna-godot-game/textures/brick_bump.jpg "$BASE/brick_bump.jpg"
           curl -sL -o satna-godot-game/textures/hardwood2_diffuse.jpg "$BASE/hardwood2_diffuse.jpg"
+          curl -sL -o satna-godot-game/textures/hardwood2_bump.jpg "$BASE/hardwood2_bump.jpg"
           curl -sL -o satna-godot-game/textures/grass.jpg "$BASE/terrain/grasslight-big.jpg"
 
       - name: Setup Java 17
