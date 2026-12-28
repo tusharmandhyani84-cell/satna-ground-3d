@@ -12,26 +12,26 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch 2K Polyhaven Photo PBR Textures & Real Sculpted 3D Models
+      - name: Fetch 4K Polyhaven Photo PBR Textures & Real Sculpted 3D Models
         run: |
           mkdir -p satna-godot-game/assets satna-godot-game/textures
           curl -sL -o satna-godot-game/assets/Soldier.glb "https://raw.githubusercontent.com/mrdoob/three.js/r164/examples/models/gltf/Soldier.glb"
           curl -sL -o satna-godot-game/assets/SheenChair.glb "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb"
           curl -sL -o satna-godot-game/assets/Lantern.glb "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb"
-          PH="https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k"
-          curl -sL -o satna-godot-game/textures/red_brick_diff_2k.jpg "$PH/red_brick/red_brick_diff_2k.jpg"
-          curl -sL -o satna-godot-game/textures/red_brick_nor_gl_2k.jpg "$PH/red_brick/red_brick_nor_gl_2k.jpg"
-          curl -sL -o satna-godot-game/textures/red_brick_rough_2k.jpg "$PH/red_brick/red_brick_rough_2k.jpg"
-          curl -sL -o satna-godot-game/textures/asphalt_diff_2k.jpg "$PH/asphalt_02/asphalt_02_diff_2k.jpg"
-          curl -sL -o satna-godot-game/textures/asphalt_nor_gl_2k.jpg "$PH/asphalt_02/asphalt_02_nor_gl_2k.jpg"
-          curl -sL -o satna-godot-game/textures/asphalt_rough_2k.jpg "$PH/asphalt_02/asphalt_02_rough_2k.jpg"
-          curl -sL -o satna-godot-game/textures/concrete_diff_2k.jpg "$PH/concrete_floor_worn_001/concrete_floor_worn_001_diff_2k.jpg"
-          curl -sL -o satna-godot-game/textures/concrete_nor_gl_2k.jpg "$PH/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_2k.jpg"
-          curl -sL -o satna-godot-game/textures/wood_diff_2k.jpg "$PH/wood_planks_dirt/wood_planks_dirt_diff_2k.jpg"
+          PH="https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k"
+          curl -sL -o satna-godot-game/textures/red_brick_diff_2k.jpg "$PH/red_brick/red_brick_diff_4k.jpg"
+          curl -sL -o satna-godot-game/textures/red_brick_nor_gl_2k.jpg "$PH/red_brick/red_brick_nor_gl_4k.jpg"
+          curl -sL -o satna-godot-game/textures/red_brick_rough_2k.jpg "$PH/red_brick/red_brick_rough_4k.jpg"
+          curl -sL -o satna-godot-game/textures/asphalt_diff_2k.jpg "$PH/asphalt_02/asphalt_02_diff_4k.jpg"
+          curl -sL -o satna-godot-game/textures/asphalt_nor_gl_2k.jpg "$PH/asphalt_02/asphalt_02_nor_gl_4k.jpg"
+          curl -sL -o satna-godot-game/textures/asphalt_rough_2k.jpg "$PH/asphalt_02/asphalt_02_rough_4k.jpg"
+          curl -sL -o satna-godot-game/textures/concrete_diff_2k.jpg "$PH/concrete_floor_worn_001/concrete_floor_worn_001_diff_4k.jpg"
+          curl -sL -o satna-godot-game/textures/concrete_nor_gl_2k.jpg "$PH/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_4k.jpg"
+          curl -sL -o satna-godot-game/textures/wood_diff_2k.jpg "$PH/wood_planks_dirt/wood_planks_dirt_diff_4k.jpg"
           BASE="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r164/examples/textures"
           curl -sL -o satna-godot-game/textures/hardwood2_bump.jpg "$BASE/hardwood2_bump.jpg"
           curl -sL -o satna-godot-game/textures/grass.jpg "$BASE/terrain/grasslight-big.jpg"
-          curl -sL -o satna-godot-game/textures/sky_sunset.hdr "$BASE/equirectangular/venice_sunset_1k.hdr"
+          curl -sL -o satna-godot-game/textures/sky_sunset.hdr "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/venice_sunset_2k.hdr"
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
