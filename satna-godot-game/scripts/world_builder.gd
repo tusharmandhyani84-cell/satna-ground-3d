@@ -7,12 +7,15 @@ const SECOND_FLOOR_Y := 4.2
 
 var player: CharacterBody3D
 var enemies_remaining := 4
+var score := 0
 
 var lbl_stage: Label
 var lbl_enemies: Label
 var lbl_vitals: Label
 var lbl_stance: Label
 var lbl_hitmarker: Label
+var lbl_banner: Label
+var btn_replay: Button
 var damage_rect: ColorRect
 
 var mat_brick: StandardMaterial3D
@@ -379,10 +382,28 @@ func _build_hud() -> void:
 	ctrl_bg.position = Vector2(960, 16)
 	ctrl_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ctrl_lbl := Label.new()
-	ctrl_lbl.text = "TOUCH SCREEN: Drag to Look 360°\nArrows/WASD: Move | ENTER: Fire\nC: Crouch | Z: Prone | R: Reload"
+	ctrl_lbl.text = "TAP ANYWHERE: Shoot  |  DRAG: Look 360°\nArrows/WASD: Move | C: Crouch | Z: Prone"
 	ctrl_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ctrl_bg.add_child(ctrl_lbl)
 	canvas.add_child(ctrl_bg)
+
+	# Center Action Banner (Kill / Stage Clear / Victory popups!)
+	lbl_banner = Label.new()
+	lbl_banner.text = "TAP ANYWHERE TO SHOOT • BREACH INDIAN COFFEE HOUSE!"
+	lbl_banner.position = Vector2(360, 110)
+	lbl_banner.modulate = Color(1.0, 0.88, 0.25)
+	lbl_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	canvas.add_child(lbl_banner)
+	get_tree().create_timer(3.2).timeout.connect(func(): lbl_banner.text = "")
+
+	# Replay Button (Shown on Victory or Defeat)
+	btn_replay = Button.new()
+	btn_replay.text = "PLAY LEVEL 1 AGAIN"
+	btn_replay.position = Vector2(520, 390)
+	btn_replay.size = Vector2(240, 64)
+	btn_replay.visible = false
+	btn_replay.pressed.connect(func(): get_tree().reload_current_scene())
+	canvas.add_child(btn_replay)
 
 	# Bottom Left: HP, Ammo & Stance Panel
 	var vit_bg := PanelContainer.new()
@@ -444,7 +465,9 @@ func _build_hud() -> void:
 		get_tree().create_timer(0.14).timeout.connect(func(): lbl_hitmarker.visible = false)
 	)
 	player.connect("player_died", func():
-		lbl_stage.text = "MISSION FAILED — Close & reopen to retry!"
+		lbl_stage.text = "MISSION FAILED — SCORE: %d" % score
+		lbl_banner.text = "YOU WERE ELIMINATED! TAP PLAY AGAIN!"
+		btn_replay.visible = true
 	)
 
 func _add_touch_btn(parent: Node, txt: String, pos: Vector2, sz: Vector2, on_down: Callable, on_up: Callable) -> void:
@@ -459,7 +482,16 @@ func _add_touch_btn(parent: Node, txt: String, pos: Vector2, sz: Vector2, on_dow
 
 func _on_enemy_eliminated(_e) -> void:
 	enemies_remaining -= 1
-	lbl_enemies.text = "HOSTILES LEFT: %d / 4" % enemies_remaining
-	if enemies_remaining <= 0:
-		lbl_stage.text = "LEVEL 1 CLEARED! All 4 hostiles in Indian Coffee House eliminated!"
+	score += 250
+	lbl_enemies.text = "HOSTILES LEFT: %d / 4  |  SCORE: %d" % [enemies_remaining, score]
+	if enemies_remaining == 2:
+		lbl_banner.text = "GROUND FLOOR CLEAR! +250 • CLIMB EAST STAIRS!"
+	elif enemies_remaining > 0:
+		lbl_banner.text = "HOSTILE ELIMINATED! +250"
+	else:
+		lbl_stage.text = "LEVEL 1 CLEARED! SCORE: %d" % score
 		lbl_enemies.modulate = Color(0.3, 1.0, 0.45)
+		lbl_banner.text = "VICTORY! INDIAN COFFEE HOUSE SECURED!"
+		btn_replay.visible = true
+	if enemies_remaining > 0:
+		get_tree().create_timer(2.4).timeout.connect(func(): lbl_banner.text = "")
