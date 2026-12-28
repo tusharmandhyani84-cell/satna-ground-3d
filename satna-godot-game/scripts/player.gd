@@ -184,11 +184,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		cam_pitch = clamp(cam_pitch - event.relative.y * sens, -1.05, 0.55)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
-				if not OS.has_feature("mobile"):
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-			else:
-				fire_weapon()
+			if not OS.has_feature("mobile"):
+				if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+					Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+				else:
+					fire_weapon()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			aim_mode = !aim_mode
 	elif event is InputEventKey and event.pressed and not event.echo:
