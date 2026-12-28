@@ -1,0 +1,25 @@
+; Engine configuration file.
+; Satna Ground 3D — Level 1: Indian Coffee House (Godot 4.3 Mobile Renderer)
+
+config_version=5
+
+[application]
+
+config/name="Satna Ground 3D — Level 1"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.3", "Mobile")
+config/icon="res://icon.svg"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048
+environment/defaults/default_clear_color=Color(0.55, 0.72, 0.92, 1)
