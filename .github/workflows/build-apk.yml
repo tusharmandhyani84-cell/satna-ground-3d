@@ -12,17 +12,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch Public 3D Models & Photo PBR Textures
+      - name: Fetch Mobile-Optimized 3D Soldier & Photo PBR Textures
         run: |
           mkdir -p satna-godot-game/assets satna-godot-game/textures
           curl -sL -o satna-godot-game/assets/Soldier.glb "https://raw.githubusercontent.com/mrdoob/three.js/r164/examples/models/gltf/Soldier.glb"
-          curl -sL -o satna-godot-game/assets/SheenChair.glb "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/SheenChair/glTF-Binary/SheenChair.glb"
-          curl -sL -o satna-godot-game/assets/Lantern.glb "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Lantern/glTF-Binary/Lantern.glb"
           BASE="https://cdn.jsdelivr.net/gh/mrdoob/three.js@r164/examples/textures"
           curl -sL -o satna-godot-game/textures/brick_diffuse.jpg "$BASE/brick_diffuse.jpg"
           curl -sL -o satna-godot-game/textures/brick_bump.jpg "$BASE/brick_bump.jpg"
           curl -sL -o satna-godot-game/textures/hardwood2_diffuse.jpg "$BASE/hardwood2_diffuse.jpg"
-          curl -sL -o satna-godot-game/textures/hardwood2_bump.jpg "$BASE/hardwood2_bump.jpg"
           curl -sL -o satna-godot-game/textures/grass.jpg "$BASE/terrain/grasslight-big.jpg"
 
       - name: Setup Java 17
