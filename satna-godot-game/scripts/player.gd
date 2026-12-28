@@ -3,6 +3,8 @@ extends CharacterBody3D
 signal ammo_changed(ammo: int, reserve: int, reloading: bool)
 signal hp_changed(hp: int)
 signal stance_changed(stance_name: String)
+signal weapon_changed(weapon_name: String)
+signal target_locked(is_locked: bool)
 signal player_died()
 signal hit_confirmed(killed: bool)
 
@@ -25,6 +27,9 @@ var fire_cooldown := 0.0
 var flash_timer := 0.0
 var aim_mode := false
 var stance := "stand" # "stand", "crouch", "prone"
+var weapon_mode := "gun" # "gun" (M416) or "bat" (Baseball Bat melee)
+var bat_swing_timer := 0.0
+var locked_enemy: Node3D = null
 
 var cam_yaw := 0.0
 var cam_pitch := -0.22
@@ -39,10 +44,12 @@ var sfx_reload: AudioStreamPlayer
 var sfx_step: AudioStreamPlayer
 var sfx_hit: AudioStreamPlayer
 var sfx_hurt: AudioStreamPlayer
+var sfx_bat: AudioStreamPlayer
 
 var model_pivot: Node3D
 var anim_player: AnimationPlayer
 var rifle_node: Node3D
+var bat_node: Node3D
 var muzzle_flash: MeshInstance3D
 var muzzle_light: OmniLight3D
 var cam_pivot: Node3D
@@ -109,6 +116,7 @@ func _setup_audio() -> void:
 	sfx_step = _make_sfx("res://sounds/footstep.wav", -4.0)
 	sfx_hit = _make_sfx("res://sounds/hitmarker.wav", -2.0)
 	sfx_hurt = _make_sfx("res://sounds/player_hit.wav", -2.0)
+	sfx_bat = _make_sfx("res://sounds/bat_hit.wav", -1.0)
 
 func _make_sfx(path: String, vol_db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
@@ -168,6 +176,26 @@ func _build_rifle() -> void:
 	muzzle_light.position = Vector3(0, 0.05, 0.78)
 	rifle_node.add_child(muzzle_light)
 
+	# Build 3D Wooden Baseball Bat for Hand-to-Hand Melee Combat!
+	bat_node = Node3D.new()
+	bat_node.position = Vector3(0.32, 1.22, 0.28)
+	bat_node.visible = false
+	model_pivot.add_child(bat_node)
+
+	var bat_mesh := MeshInstance3D.new()
+	var bcy := CylinderMesh.new()
+	bcy.top_radius = 0.055
+	bcy.bottom_radius = 0.025
+	bcy.height = 0.92
+	var bmat := StandardMaterial3D.new()
+	bmat.albedo_color = Color(0.66, 0.42, 0.2)
+	bmat.roughness = 0.55
+	bcy.material = bmat
+	bat_mesh.mesh = bcy
+	bat_mesh.position = Vector3(0, 0.35, 0.15)
+	bat_mesh.rotation.x = 0.45
+	bat_node.add_child(bat_mesh)
+
 func _find_anim_player(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:
 		return node
@@ -223,6 +251,38 @@ func _unhandled_input(event: InputEvent) -> void:
 				_toggle_stance("crouch")
 			KEY_Z:
 				_toggle_stance("prone")
+			KEY_B:
+				toggle_weapon()
+
+func toggle_weapon() -> void:
+	weapon_mode = "bat" if weapon_mode == "gun" else "gun"
+	rifle_node.visible = (weapon_mode == "gun")
+	bat_node.visible = (weapon_mode == "bat")
+	emit_signal("weapon_changed", weapon_mode)
+
+func swing_bat() -> void:
+	if fire_cooldown > 0.0 or hp <= 0:
+		return
+	fire_cooldown = 0.38
+	bat_swing_timer = 0.28
+	# Temporarily show bat during melee strike even if holding gun!
+	bat_node.visible = true
+	rifle_node.visible = false
+	model_pivot.rotation.y = cam_yaw + PI
+	if sfx_bat and sfx_bat.stream:
+		sfx_bat.pitch_scale = randf_range(0.92, 1.08)
+		sfx_bat.play()
+
+	# Hit any alive enemy within 3.2m melee reach!
+	for node in get_parent().get_children():
+		if node != self and node.has_method("take_damage") and "alive" in node and node.alive:
+			var d := global_position.distance_to(node.global_position)
+			if d < 3.2 and absf(node.global_position.y - global_position.y) < 1.8:
+				var killed: bool = node.take_damage(75)
+				if sfx_hit and sfx_hit.stream:
+					sfx_hit.play()
+				emit_signal("hit_confirmed", killed)
+				break
 
 func _toggle_stance(target: String) -> void:
 	stance = "stand" if stance == target else target
@@ -264,7 +324,38 @@ func _spawn_tracer(start_pos: Vector3, end_pos: Vector3, color: Color) -> void:
 	tracer.look_at(end_pos, Vector3.UP)
 	get_tree().create_timer(0.07).timeout.connect(tracer.queue_free)
 
+func _find_locked_enemy() -> Node3D:
+	if not camera:
+		return null
+	var vp := get_viewport().get_visible_rect().size
+	var from := camera.project_ray_origin(vp * 0.5)
+	var ray_dir := camera.project_ray_normal(vp * 0.5)
+
+	var best_enemy: Node3D = null
+	var best_angle := deg_to_rad(18.0) # Generous 18-degree PUBG mobile lock-on cone!
+
+	for node in get_parent().get_children():
+		if node != self and node.has_method("take_damage") and "alive" in node and node.alive:
+			var e_center: Vector3 = node.global_position + Vector3(0, 1.15, 0)
+			var to_e := e_center - from
+			var dist := to_e.length()
+			if dist < 0.5 or dist > 38.0:
+				continue
+			var angle := ray_dir.angle_to(to_e.normalized())
+			if angle < best_angle:
+				# Verify no solid wall blocks line-of-sight!
+				var q := PhysicsRayQueryParameters3D.create(from, e_center)
+				q.collision_mask = 1
+				var wall := get_world_3d().direct_space_state.intersect_ray(q)
+				if not wall:
+					best_angle = angle
+					best_enemy = node
+	return best_enemy
+
 func fire_weapon() -> void:
+	if weapon_mode == "bat":
+		swing_bat()
+		return
 	if reloading or fire_cooldown > 0.0 or hp <= 0:
 		return
 	if ammo <= 0:
@@ -273,14 +364,13 @@ func fire_weapon() -> void:
 
 	ammo -= 1
 	fire_cooldown = 0.14
-	cam_pitch = clamp(cam_pitch + 0.016, -1.05, 0.55)
+	cam_pitch = clamp(cam_pitch + 0.014, -1.05, 0.55)
 	muzzle_flash.visible = true
 	muzzle_light.light_energy = 8.0
 	flash_timer = 0.07
 	if sfx_gun and sfx_gun.stream:
 		sfx_gun.pitch_scale = randf_range(0.95, 1.05)
 		sfx_gun.play()
-	# Face aim direction when firing
 	model_pivot.rotation.y = cam_yaw + PI
 	emit_signal("ammo_changed", ammo, reserve, false)
 
@@ -288,40 +378,28 @@ func fire_weapon() -> void:
 	var from := camera.project_ray_origin(vp * 0.5)
 	var ray_dir := camera.project_ray_normal(vp * 0.5)
 	var to := from + ray_dir * 65.0
-
-	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.exclude = [self.get_rid()]
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-
 	var end_point := to
-	var hit_enemy := false
-	if hit and hit.has("position"):
-		end_point = hit["position"]
-		var col = hit["collider"]
-		if col and col.has_method("take_damage"):
-			var killed: bool = col.take_damage(40)
-			hit_enemy = true
-			if sfx_hit and sfx_hit.stream:
-				sfx_hit.play()
-			emit_signal("hit_confirmed", killed)
 
-	# Mobile-Friendly Tactical Aim-Assist: check nearby visible enemy near crosshair!
-	if not hit_enemy:
-		var max_d := from.distance_to(end_point)
-		for node in get_parent().get_children():
-			if node != self and node.has_method("take_damage") and "alive" in node and node.alive:
-				var e_center: Vector3 = node.global_position + Vector3(0, 1.15, 0)
-				var to_e := e_center - from
-				var proj := to_e.dot(ray_dir)
-				if proj > 0.5 and proj < max_d + 0.4:
-					var closest := from + ray_dir * proj
-					if closest.distance_to(e_center) < 1.05:
-						var killed: bool = node.take_damage(40)
-						end_point = e_center
-						if sfx_hit and sfx_hit.stream:
-							sfx_hit.play()
-						emit_signal("hit_confirmed", killed)
-						break
+	# SMART MOVING-TARGET AUTO-LOCK: Automatically tracks visible moving enemy in crosshair cone!
+	var target_e := _find_locked_enemy()
+	if target_e:
+		end_point = target_e.global_position + Vector3(0, 1.15, 0)
+		var killed: bool = target_e.take_damage(50) # 2 crisp hits eliminate!
+		if sfx_hit and sfx_hit.stream:
+			sfx_hit.play()
+		emit_signal("hit_confirmed", killed)
+	else:
+		var query := PhysicsRayQueryParameters3D.create(from, to)
+		query.exclude = [self.get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit and hit.has("position"):
+			end_point = hit["position"]
+			var col = hit["collider"]
+			if col and col.has_method("take_damage"):
+				var killed: bool = col.take_damage(50)
+				if sfx_hit and sfx_hit.stream:
+					sfx_hit.play()
+				emit_signal("hit_confirmed", killed)
 
 	_spawn_tracer(muzzle_flash.global_position, end_point, Color(1.0, 0.92, 0.35))
 	if ammo <= 0 and reserve > 0:
@@ -361,6 +439,25 @@ func _physics_process(delta: float) -> void:
 		if flash_timer <= 0.0:
 			muzzle_flash.visible = false
 			muzzle_light.light_energy = 0.0
+
+	# Baseball Bat Swing Arc Animation
+	if bat_swing_timer > 0.0:
+		bat_swing_timer -= delta
+		var progress := 1.0 - (bat_swing_timer / 0.28)
+		bat_node.rotation.y = lerp(-1.3, 1.5, progress)
+		bat_node.rotation.x = lerp(-0.3, 0.6, progress)
+		if bat_swing_timer <= 0.0:
+			bat_node.rotation = Vector3.ZERO
+			bat_node.visible = (weapon_mode == "bat")
+			rifle_node.visible = (weapon_mode == "gun")
+
+	# Live Target Lock-On indicator for moving enemies!
+	var new_lock := _find_locked_enemy()
+	if (new_lock != null) != (locked_enemy != null):
+		locked_enemy = new_lock
+		emit_signal("target_locked", locked_enemy != null)
+	else:
+		locked_enemy = new_lock
 
 	if reloading:
 		reload_timer -= delta
