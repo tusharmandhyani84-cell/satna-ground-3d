@@ -55,12 +55,11 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.glow_enabled = true
-	env.glow_intensity = 0.45
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.glow_enabled = not OS.has_feature("mobile")
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.85, 0.72, 0.55)
-	env.fog_density = 0.004
+	env.fog_density = 0.0035
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -222,12 +221,12 @@ func _build_satna_coffee_house() -> void:
 
 	for lp in [Vector3(-6, 3.4, -14), Vector3(3, 3.4, -14), Vector3(-6, 3.4, -20), Vector3(3, 3.4, -20)]:
 		_add_pendant_lamp(lp)
-		var light := OmniLight3D.new()
-		light.position = lp - Vector3(0, 0.3, 0)
-		light.light_color = Color(1.0, 0.85, 0.6)
-		light.light_energy = 2.6
-		light.omni_range = 16.0
-		add_child(light)
+	var gf_light := OmniLight3D.new()
+	gf_light.position = Vector3(-1, 3.3, -17)
+	gf_light.light_color = Color(1.0, 0.88, 0.65)
+	gf_light.light_energy = 3.2
+	gf_light.omni_range = 24.0
+	add_child(gf_light)
 
 	# --- SMOOTH CLIMBABLE 14-STEP INTERIOR STAIRCASE (East Side: x: 8.2..11.6, z: -11.5 -> -21.5) ---
 	# Visual wooden steps (no snagging!) + ONE smooth invisible sloped ramp collider!
@@ -291,12 +290,12 @@ func _build_satna_coffee_house() -> void:
 
 	for lp in [Vector3(-5, 7.5, -14), Vector3(3, 7.5, -16), Vector3(-5, 7.5, -21)]:
 		_add_pendant_lamp(lp)
-		var light := OmniLight3D.new()
-		light.position = lp - Vector3(0, 0.3, 0)
-		light.light_color = Color(1.0, 0.85, 0.6)
-		light.light_energy = 2.8
-		light.omni_range = 18.0
-		add_child(light)
+	var sf_light := OmniLight3D.new()
+	sf_light.position = Vector3(-1, 7.3, -17)
+	sf_light.light_color = Color(1.0, 0.88, 0.65)
+	sf_light.light_energy = 3.2
+	sf_light.omni_range = 24.0
+	add_child(sf_light)
 
 	# --- OUTDOOR SEMARIYA CHOWK COVER, CRATES, BARRIERS & PERIMETER WALLS ---
 	for cp in [Vector3(-6, 0.7, -3.5), Vector3(6, 0.7, -3.5), Vector3(-9.5, 0.7, 3.5), Vector3(9.5, 0.7, 3.5)]:
@@ -311,35 +310,20 @@ func _build_satna_coffee_house() -> void:
 	_add_solid_box(Vector3(28, 2.5, 0), Vector3(1.2, 5, 58), brick, 0.88, 0.0, mat_brick)
 	_add_solid_box(Vector3(0, 2.5, 28), Vector3(58, 5, 1.2), brick, 0.88, 0.0, mat_brick)
 
-	# Load Downloaded Real 3D SheenChair.glb & Lantern.glb
-	if ResourceLoader.exists("res://assets/SheenChair.glb"):
-		var chair_scene: PackedScene = load("res://assets/SheenChair.glb")
-		if chair_scene:
-			var chair_spots := [
-				[Vector3(-5.6, 0, -12.5), -PI * 0.5],
-				[Vector3(-8.8, 0, -12.5), PI * 0.5],
-				[Vector3(-5.6, 0, -17.5), -PI * 0.5],
-				[Vector3(5.1, 0, -12.5), -PI * 0.5],
-				[Vector3(1.9, 0, -21.0), PI * 0.5],
-				[Vector3(-5.2, SECOND_FLOOR_Y, -13.0), -PI * 0.5],
-				[Vector3(-5.2, SECOND_FLOOR_Y, -20.5), -PI * 0.5],
-				[Vector3(3.8, SECOND_FLOOR_Y, -15.0), -PI * 0.5]
-			]
-			for cs in chair_spots:
-				var ch := chair_scene.instantiate()
-				ch.position = cs[0]
-				ch.rotation.y = cs[1]
-				ch.scale = Vector3(1.15, 1.15, 1.15)
-				add_child(ch)
+	# Lightweight Detailed Wooden Café Chairs & Glowing Brass Entrance Lanterns (Fast Mobile Boot!)
+	var chair_spots := [
+		Vector3(-5.6, 0, -12.5), Vector3(-8.8, 0, -12.5), Vector3(-5.6, 0, -17.5),
+		Vector3(5.1, 0, -12.5), Vector3(1.9, 0, -21.0),
+		Vector3(-5.2, SECOND_FLOOR_Y, -13.0), Vector3(-5.2, SECOND_FLOOR_Y, -20.5), Vector3(3.8, SECOND_FLOOR_Y, -15.0)
+	]
+	for cp in chair_spots:
+		_add_visual_box(cp + Vector3(0, 0.45, 0), Vector3(0.55, 0.1, 0.55), Color(0.75, 0.22, 0.16))
+		_add_visual_box(cp + Vector3(0, 0.22, 0), Vector3(0.45, 0.44, 0.45), wood)
+		_add_visual_box(cp + Vector3(0, 0.78, -0.24), Vector3(0.55, 0.58, 0.08), wood)
 
-	if ResourceLoader.exists("res://assets/Lantern.glb"):
-		var lantern_scene: PackedScene = load("res://assets/Lantern.glb")
-		if lantern_scene:
-			for lpos in [Vector3(-3.2, 0, -7.2), Vector3(3.2, 0, -7.2), Vector3(-3.2, SECOND_FLOOR_Y, -9.2)]:
-				var ln := lantern_scene.instantiate()
-				ln.position = lpos
-				ln.scale = Vector3(0.085, 0.085, 0.085)
-				add_child(ln)
+	for lpos in [Vector3(-3.2, 0, -7.2), Vector3(3.2, 0, -7.2)]:
+		_add_visual_box(lpos + Vector3(0, 1.3, 0), Vector3(0.14, 2.6, 0.14), iron)
+		_add_visual_box(lpos + Vector3(0, 2.75, 0), Vector3(0.36, 0.48, 0.36), Color(1.0, 0.82, 0.35), 2.5)
 
 func _spawn_player_and_enemies() -> void:
 	player = CharacterBody3D.new()
