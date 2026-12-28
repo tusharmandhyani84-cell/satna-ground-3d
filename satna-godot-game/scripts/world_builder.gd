@@ -390,11 +390,13 @@ func _build_hud() -> void:
 	mb_vbox.add_child(lbl_enemies)
 	canvas.add_child(mission_bg)
 
-	# Top Right: CLEAR ALL-COMMANDS PANEL!
+	# Top Right: CLEAR ALL-COMMANDS PANEL (Compact so it doesn't block touch look!)
 	var ctrl_bg := PanelContainer.new()
-	ctrl_bg.position = Vector2(930, 16)
+	ctrl_bg.position = Vector2(960, 16)
+	ctrl_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ctrl_lbl := Label.new()
-	ctrl_lbl.text = "CONTROLS:\n• Arrows / WASD : Move & Climb Stairs\n• ENTER / Click / F : Fire Gun\n• SPACE : Jump\n• SHIFT : Sprint (Fast Run)\n• C : Crouch (Jhukna)\n• Z : Prone (Letkar Chalna)\n• V / Right-Click : Aim Zoom\n• R : Reload  |  Q/E or Mouse : Look\n• ESC : Mouse Unlock"
+	ctrl_lbl.text = "TOUCH SCREEN: Drag to Look 360°\nArrows/WASD: Move | ENTER: Fire\nC: Crouch | Z: Prone | R: Reload"
+	ctrl_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ctrl_bg.add_child(ctrl_lbl)
 	canvas.add_child(ctrl_bg)
 
@@ -435,6 +437,7 @@ func _build_hud() -> void:
 	_add_touch_btn(canvas, "►", Vector2(166, 520), Vector2(62, 62), func(): player.touch_move_x = 1.0, func(): player.touch_move_x = 0.0)
 
 	_add_touch_btn(canvas, "FIRE", Vector2(1140, 520), Vector2(96, 96), func(): player.fire_weapon(), func(): pass)
+	_add_touch_btn(canvas, "JUMP", Vector2(1152, 446), Vector2(76, 58), func(): player.trigger_jump(), func(): pass)
 	_add_touch_btn(canvas, "AIM", Vector2(1055, 520), Vector2(72, 56), func(): player.aim_mode = !player.aim_mode, func(): pass)
 	_add_touch_btn(canvas, "PRONE", Vector2(1055, 588), Vector2(72, 50), func(): player._toggle_stance("prone"), func(): pass)
 	_add_touch_btn(canvas, "CROUCH", Vector2(972, 588), Vector2(76, 50), func(): player._toggle_stance("crouch"), func(): pass)
