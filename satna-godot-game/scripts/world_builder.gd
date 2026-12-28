@@ -36,28 +36,30 @@ func _ready() -> void:
 	_build_hud()
 	_load_level(current_level)
 
-func _make_triplanar_mat(tex_path: String, bump_path: String, tint: Color, uv_scale: float, roughness: float, normal_str := 0.65) -> StandardMaterial3D:
+func _make_triplanar_mat(tex_path: String, norm_path: String, rough_path: String, tint: Color, uv_scale: float, roughness: float, normal_str := 1.0) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	mat.roughness = roughness
-	mat.metallic_specular = 0.55
+	mat.metallic_specular = 0.6
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
 	if ResourceLoader.exists(tex_path):
 		mat.albedo_texture = load(tex_path)
-	if bump_path != "" and ResourceLoader.exists(bump_path):
+	if norm_path != "" and ResourceLoader.exists(norm_path):
 		mat.normal_enabled = true
-		mat.normal_texture = load(bump_path)
+		mat.normal_texture = load(norm_path)
 		mat.normal_scale = normal_str
+	if rough_path != "" and ResourceLoader.exists(rough_path):
+		mat.roughness_texture = load(rough_path)
 	return mat
 
 func _setup_materials() -> void:
-	mat_brick = _make_triplanar_mat("res://textures/brick_diffuse.jpg", "res://textures/brick_bump.jpg", Color(0.95, 0.86, 0.82), 0.34, 0.82, 0.9)
-	mat_cream_brick = _make_triplanar_mat("res://textures/brick_diffuse.jpg", "res://textures/brick_bump.jpg", Color(0.94, 0.88, 0.78), 0.4, 0.8, 0.55)
-	mat_wood = _make_triplanar_mat("res://textures/hardwood2_diffuse.jpg", "res://textures/hardwood2_bump.jpg", Color(0.95, 0.88, 0.8), 0.45, 0.55, 0.65)
-	mat_asphalt = _make_triplanar_mat("res://textures/brick_bump.jpg", "res://textures/brick_bump.jpg", Color(0.22, 0.24, 0.27), 0.48, 0.88, 0.5)
-	mat_concrete = _make_triplanar_mat("res://textures/brick_bump.jpg", "res://textures/brick_bump.jpg", Color(0.72, 0.7, 0.66), 0.35, 0.84, 0.4)
-	mat_grass = _make_triplanar_mat("res://textures/grass.jpg", "", Color(0.8, 0.86, 0.74), 0.18, 0.95, 0.0)
+	mat_brick = _make_triplanar_mat("res://textures/red_brick_diff_2k.jpg", "res://textures/red_brick_nor_gl_2k.jpg", "res://textures/red_brick_rough_2k.jpg", Color(0.98, 0.92, 0.88), 0.36, 0.9, 1.15)
+	mat_cream_brick = _make_triplanar_mat("res://textures/concrete_diff_2k.jpg", "res://textures/concrete_nor_gl_2k.jpg", "", Color(0.95, 0.89, 0.78), 0.34, 0.85, 0.85)
+	mat_wood = _make_triplanar_mat("res://textures/wood_diff_2k.jpg", "res://textures/hardwood2_bump.jpg", "", Color(0.96, 0.9, 0.82), 0.42, 0.62, 0.8)
+	mat_asphalt = _make_triplanar_mat("res://textures/asphalt_diff_2k.jpg", "res://textures/asphalt_nor_gl_2k.jpg", "res://textures/asphalt_rough_2k.jpg", Color(0.88, 0.88, 0.9), 0.32, 0.92, 1.0)
+	mat_concrete = _make_triplanar_mat("res://textures/concrete_diff_2k.jpg", "res://textures/concrete_nor_gl_2k.jpg", "", Color(0.9, 0.88, 0.84), 0.3, 0.86, 0.9)
+	mat_grass = _make_triplanar_mat("res://textures/grass.jpg", "", "", Color(0.8, 0.86, 0.74), 0.18, 0.95, 0.0)
 
 func _setup_environment() -> void:
 	var env := Environment.new()
@@ -335,6 +337,25 @@ func _build_level_1_coffee_house() -> void:
 	_add_solid_box(Vector3(4.6, 0.95, -4.8), Vector3(3.2, 1.9, 0.65), brick, 0.88, 0.0, mat_brick)
 	for tp in [Vector3(-18, 0, -14), Vector3(18, 0, -14), Vector3(-18, 0, 14), Vector3(18, 0, 14)]:
 		_add_tree(tp)
+
+	# Real Sculpted 3D Armchairs & Weathered Brass Lanterns in Level 1
+	if ResourceLoader.exists("res://assets/SheenChair.glb"):
+		var chair_scene: PackedScene = load("res://assets/SheenChair.glb")
+		if chair_scene:
+			for cs in [[Vector3(-5.6, 0, -12.5), -PI * 0.5], [Vector3(5.1, 0, -12.5), -PI * 0.5], [Vector3(-5.2, SECOND_FLOOR_Y, -13.0), -PI * 0.5], [Vector3(-5.2, SECOND_FLOOR_Y, -20.5), -PI * 0.5]]:
+				var ch := chair_scene.instantiate()
+				ch.position = cs[0]
+				ch.rotation.y = cs[1]
+				ch.scale = Vector3(1.15, 1.15, 1.15)
+				level_root.add_child(ch)
+	if ResourceLoader.exists("res://assets/Lantern.glb"):
+		var l_scene: PackedScene = load("res://assets/Lantern.glb")
+		if l_scene:
+			for lp in [Vector3(-3.2, 0, -7.2), Vector3(3.2, 0, -7.2)]:
+				var ln := l_scene.instantiate()
+				ln.position = lp
+				ln.scale = Vector3(0.085, 0.085, 0.085)
+				level_root.add_child(ln)
 	_add_solid_box(Vector3(-28, 2.5, 0), Vector3(1.2, 5, 58), brick, 0.88, 0.0, mat_brick)
 	_add_solid_box(Vector3(28, 2.5, 0), Vector3(1.2, 5, 58), brick, 0.88, 0.0, mat_brick)
 	_add_solid_box(Vector3(0, 2.5, 28), Vector3(58, 5, 1.2), brick, 0.88, 0.0, mat_brick)
