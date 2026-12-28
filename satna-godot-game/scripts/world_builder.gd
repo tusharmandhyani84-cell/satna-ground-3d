@@ -421,11 +421,12 @@ func _build_hud() -> void:
 	vit_vbox.add_child(lbl_stance)
 	canvas.add_child(vit_bg)
 
-	# Center Crosshair + Hitmarker
+	# Center Crosshair + Target Lock-On Color + Hitmarker
 	var ch := Label.new()
 	ch.text = "+"
 	ch.position = Vector2(634, 346)
 	ch.modulate = Color(1.0, 0.9, 0.2)
+	ch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(ch)
 
 	lbl_hitmarker = Label.new()
@@ -433,6 +434,7 @@ func _build_hud() -> void:
 	lbl_hitmarker.position = Vector2(634, 346)
 	lbl_hitmarker.modulate = Color(1.0, 0.15, 0.15)
 	lbl_hitmarker.visible = false
+	lbl_hitmarker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(lbl_hitmarker)
 
 	# Mobile Touch Controls (Automatically usable on Android APK!)
@@ -442,11 +444,22 @@ func _build_hud() -> void:
 	_add_touch_btn(canvas, "►", Vector2(166, 520), Vector2(62, 62), func(): player.touch_move_x = 1.0, func(): player.touch_move_x = 0.0)
 
 	_add_touch_btn(canvas, "FIRE", Vector2(1140, 520), Vector2(96, 96), func(): player.fire_weapon(), func(): pass)
+	_add_touch_btn(canvas, "BAT", Vector2(1055, 446), Vector2(72, 58), func(): player.swing_bat(), func(): pass)
 	_add_touch_btn(canvas, "JUMP", Vector2(1152, 446), Vector2(76, 58), func(): player.trigger_jump(), func(): pass)
 	_add_touch_btn(canvas, "AIM", Vector2(1055, 520), Vector2(72, 56), func(): player.aim_mode = !player.aim_mode, func(): pass)
 	_add_touch_btn(canvas, "PRONE", Vector2(1055, 588), Vector2(72, 50), func(): player._toggle_stance("prone"), func(): pass)
 	_add_touch_btn(canvas, "CROUCH", Vector2(972, 588), Vector2(76, 50), func(): player._toggle_stance("crouch"), func(): pass)
+	_add_touch_btn(canvas, "GUN/BAT", Vector2(972, 446), Vector2(76, 58), func(): player.toggle_weapon(), func(): pass)
 	_add_touch_btn(canvas, "RLD", Vector2(972, 520), Vector2(76, 56), func(): player.start_reload(), func(): pass)
+
+	player.connect("target_locked", func(locked):
+		ch.text = "[+]" if locked else "+"
+		ch.modulate = Color(1.0, 0.2, 0.2) if locked else Color(1.0, 0.9, 0.2)
+	)
+	player.connect("weapon_changed", func(wname):
+		lbl_banner.text = "WEAPON: BASEBALL BAT (MELEE)" if wname == "bat" else "WEAPON: M416 RIFLE"
+		get_tree().create_timer(1.6).timeout.connect(func(): lbl_banner.text = "")
+	)
 
 	player.connect("ammo_changed", func(a, r, rld):
 		lbl_vitals.text = "HP: %d   |   M416: %s / %d" % [player.hp, ("RELOADING..." if rld else str(a)), r]
