@@ -46,7 +46,8 @@ jobs:
         run: |
           mkdir -p ~/.config/godot satna-godot-game/build
           keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore ~/.config/godot/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=IN" -validity 9999 -deststoretype pkcs12
-          cat <<EOF > ~/.config/godot/editor_settings-4.3.tres
+          for f in editor_settings-4.tres editor_settings-4.3.tres; do
+            cat <<EOF > ~/.config/godot/$f
           [gd_resource type="EditorSettings" format=3]
           [resource]
           export/android/android_sdk_path = "${ANDROID_HOME}"
@@ -55,6 +56,7 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
+          done
           ./Godot_v4.3-stable_linux.x86_64 --headless --path satna-godot-game --import --quit || true
           ./Godot_v4.3-stable_linux.x86_64 --headless --path satna-godot-game --export-debug "Android" build/SatnaGround3D-Level1.apk
           ls -lh satna-godot-game/build/SatnaGround3D-Level1.apk
