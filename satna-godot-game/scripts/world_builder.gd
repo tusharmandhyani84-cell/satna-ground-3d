@@ -31,48 +31,60 @@ func _ready() -> void:
 	_spawn_player_and_enemies()
 	_build_hud()
 
-func _make_triplanar_mat(tex_path: String, tint: Color, uv_scale: float, roughness: float) -> StandardMaterial3D:
+func _make_triplanar_mat(tex_path: String, bump_path: String, tint: Color, uv_scale: float, roughness: float, normal_str := 0.65) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
 	mat.roughness = roughness
+	mat.metallic_specular = 0.55
 	mat.uv1_triplanar = true
 	mat.uv1_scale = Vector3(uv_scale, uv_scale, uv_scale)
 	if ResourceLoader.exists(tex_path):
 		mat.albedo_texture = load(tex_path)
+	if bump_path != "" and ResourceLoader.exists(bump_path):
+		mat.normal_enabled = true
+		mat.normal_texture = load(bump_path)
+		mat.normal_scale = normal_str
 	return mat
 
 func _setup_materials() -> void:
-	mat_brick = _make_triplanar_mat("res://textures/brick_diffuse.jpg", Color(0.95, 0.88, 0.85), 0.32, 0.88)
-	mat_cream_brick = _make_triplanar_mat("res://textures/brick_diffuse.jpg", Color(0.92, 0.86, 0.76), 0.38, 0.85)
-	mat_wood = _make_triplanar_mat("res://textures/hardwood2_diffuse.jpg", Color(0.95, 0.88, 0.8), 0.45, 0.65)
-	mat_asphalt = _make_triplanar_mat("res://textures/brick_bump.jpg", Color(0.28, 0.3, 0.33), 0.4, 0.92)
-	mat_grass = _make_triplanar_mat("res://textures/grass.jpg", Color(0.85, 0.9, 0.8), 0.2, 0.95)
+	mat_brick = _make_triplanar_mat("res://textures/brick_diffuse.jpg", "res://textures/brick_bump.jpg", Color(0.95, 0.86, 0.82), 0.34, 0.82, 0.85)
+	mat_cream_brick = _make_triplanar_mat("res://textures/brick_diffuse.jpg", "res://textures/brick_bump.jpg", Color(0.94, 0.88, 0.78), 0.4, 0.8, 0.55)
+	mat_wood = _make_triplanar_mat("res://textures/hardwood2_diffuse.jpg", "res://textures/hardwood2_bump.jpg", Color(0.95, 0.88, 0.8), 0.45, 0.55, 0.6)
+	mat_asphalt = _make_triplanar_mat("res://textures/brick_bump.jpg", "res://textures/brick_bump.jpg", Color(0.24, 0.26, 0.29), 0.45, 0.88, 0.45)
+	mat_grass = _make_triplanar_mat("res://textures/grass.jpg", "", Color(0.82, 0.88, 0.76), 0.18, 0.95, 0.0)
 
 func _setup_environment() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.45, 0.72)
-	sky_mat.sky_horizon_color = Color(0.88, 0.68, 0.48)
-	sky_mat.ground_horizon_color = Color(0.55, 0.45, 0.35)
+	sky_mat.sky_top_color = Color(0.18, 0.38, 0.68)
+	sky_mat.sky_horizon_color = Color(0.94, 0.68, 0.42)
+	sky_mat.ground_horizon_color = Color(0.55, 0.44, 0.34)
+	sky_mat.sun_angle_max = 35.0
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.75
+	env.ambient_light_energy = 0.65
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.08
 	env.glow_enabled = not OS.has_feature("mobile")
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.85, 0.72, 0.55)
-	env.fog_density = 0.0035
+	env.fog_light_color = Color(0.88, 0.72, 0.52)
+	env.fog_density = 0.0042
 
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-32, 35, 0)
-	sun.light_color = Color(1.0, 0.9, 0.72)
-	sun.light_energy = 1.65
+	sun.rotation_degrees = Vector3(-28, 38, 0)
+	sun.light_color = Color(1.0, 0.88, 0.68)
+	sun.light_energy = 1.85
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.shadow_blur = 1.35
 	add_child(sun)
 
 func _add_solid_box(pos: Vector3, size: Vector3, color: Color, roughness := 0.85, metallic := 0.0, custom_mat: Material = null) -> StaticBody3D:
@@ -176,8 +188,53 @@ func _build_satna_coffee_house() -> void:
 	_add_solid_box(Vector3(7.2, 4.2, -8), Vector3(9.6, 8.4, 0.6), cream, 0.85, 0.0, mat_brick)
 	_add_solid_box(Vector3(0, 5.9, -8), Vector3(4.8, 5.0, 0.6), cream, 0.85, 0.0, mat_brick)
 
-	# Roof Slab
+	# Roof Slab + Architectural Cornice Molding + Front Heritage Pillars + Glass Windows + Café Awning
 	_add_solid_box(Vector3(0, 8.6, -17), Vector3(25.2, 0.4, 19), Color(0.65, 0.63, 0.58), 0.85, 0.0, mat_asphalt)
+	_add_visual_box(Vector3(0, 8.95, -7.6), Vector3(25.4, 0.45, 0.7), Color(0.88, 0.82, 0.7))
+	_add_visual_box(Vector3(0, 4.2, -7.6), Vector3(25.0, 0.35, 0.5), Color(0.88, 0.82, 0.7))
+
+	# 4 Exterior Heritage Pillars flanking the entrance & corners
+	for px in [-11.5, -2.7, 2.7, 11.5]:
+		_add_visual_box(Vector3(px, 4.2, -7.55), Vector3(0.55, 8.4, 0.55), Color(0.9, 0.85, 0.74))
+
+	# Striped Red & Cream Café Awning above entrance
+	for ax in range(-5, 6):
+		var stripe_col := Color(0.75, 0.14, 0.14) if (ax % 2 == 0) else Color(0.95, 0.9, 0.78)
+		var aw := _add_visual_box(Vector3(ax * 0.95, 3.65, -6.9), Vector3(0.95, 0.12, 1.8), stripe_col)
+		aw.rotation.x = 0.25
+
+	# Glossy Tinted Front Café Glass Windows (Ground & 2nd Floor)
+	var win_mat := StandardMaterial3D.new()
+	win_mat.albedo_color = Color(0.08, 0.14, 0.22)
+	win_mat.metallic = 0.55
+	win_mat.roughness = 0.08
+	for wx in [-7.2, 7.2]:
+		for wy in [2.1, 6.2]:
+			var wm := MeshInstance3D.new()
+			var wb := BoxMesh.new()
+			wb.size = Vector3(5.6, 2.2, 0.16)
+			wb.material = win_mat
+			wm.mesh = wb
+			wm.position = Vector3(wx, wy, -7.65)
+			add_child(wm)
+			_add_visual_box(Vector3(wx, wy + 1.18, -7.42), Vector3(6.0, 0.16, 0.65), Color(0.85, 0.78, 0.66))
+
+	# Lush Multi-Layered Satna Courtyard Trees outside Semariya Chowk
+	for tpos in [Vector3(-18, 0, -14), Vector3(18, 0, -14), Vector3(-18, 0, 14), Vector3(18, 0, 14)]:
+		_add_solid_box(tpos + Vector3(0, 0.35, 0), Vector3(2.4, 0.7, 2.4), Color.WHITE, 0.8, 0.0, mat_cream_brick)
+		_add_solid_box(tpos + Vector3(0, 2.2, 0), Vector3(0.55, 3.8, 0.55), Color.WHITE, 0.9, 0.0, mat_wood)
+		for co in [[Vector3(0, 4.6, 0), 1.9, Color(0.16, 0.42, 0.18)], [Vector3(0.9, 4.1, 0.6), 1.3, Color(0.22, 0.5, 0.2)], [Vector3(-0.8, 4.2, -0.5), 1.4, Color(0.14, 0.36, 0.15)]]:
+			var leaf := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			sp.radius = co[1]
+			sp.height = co[1] * 1.5
+			var lm := StandardMaterial3D.new()
+			lm.albedo_color = co[2]
+			lm.roughness = 0.88
+			sp.material = lm
+			leaf.mesh = sp
+			leaf.position = tpos + co[0]
+			add_child(leaf)
 
 	# Front Signboard & Menu Board
 	var sign := Label3D.new()
@@ -489,6 +546,21 @@ func _add_touch_btn(parent: Node, txt: String, pos: Vector2, sz: Vector2, on_dow
 	btn.position = pos
 	btn.size = sz
 	btn.focus_mode = Control.FOCUS_NONE
+
+	# Sleek Semi-Transparent PUBG Mobile Glass Style!
+	var style := StyleBoxFlat.new()
+	var is_fire := (txt == "FIRE")
+	style.bg_color = Color(0.85, 0.15, 0.15, 0.62) if is_fire else Color(0.06, 0.09, 0.14, 0.52)
+	style.border_color = Color(1.0, 0.6, 0.6, 0.85) if is_fire else Color(0.95, 0.78, 0.25, 0.55)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(18 if is_fire else 12)
+	btn.add_theme_stylebox_override("normal", style)
+
+	var pressed_style := style.duplicate()
+	pressed_style.bg_color = Color(0.98, 0.65, 0.1, 0.82)
+	btn.add_theme_stylebox_override("pressed", pressed_style)
+	btn.add_theme_stylebox_override("hover", style)
+
 	btn.button_down.connect(on_down)
 	btn.button_up.connect(on_up)
 	parent.add_child(btn)
