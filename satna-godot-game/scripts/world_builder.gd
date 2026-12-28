@@ -7,13 +7,16 @@ const SECOND_FLOOR_Y := 4.2
 const OVERBRIDGE_Y := 4.6
 
 static var current_level := 1
+static var intro_shown := false
 
 var level_root: Node3D
 var player: CharacterBody3D
 var enemies_remaining := 4
 var total_enemies := 4
+var kills_this_level := 0
 var score := 0
 
+var intro_overlay: ColorRect
 var lbl_stage: Label
 var lbl_enemies: Label
 var lbl_vitals: Label
@@ -221,12 +224,18 @@ func _spawn_player(start_pos: Vector3) -> void:
 	player = CharacterBody3D.new()
 	player.set_script(PlayerScript)
 	player.position = start_pos
+	player.controls_enabled = intro_shown
 	level_root.add_child(player)
 	_connect_player_hud()
+	if current_level == 2:
+		# Level 2 starts with Bat & M416 already unlocked from Level 1!
+		player.unlock_weapon("bat")
+		player.unlock_weapon("gun")
 
 func _spawn_enemies(spawns: Array) -> void:
 	total_enemies = spawns.size()
 	enemies_remaining = total_enemies
+	kills_this_level = 0
 	lbl_enemies.text = "HOSTILES LEFT: %d / %d  |  SCORE: %d" % [enemies_remaining, total_enemies, score]
 	for sp in spawns:
 		var enemy := CharacterBody3D.new()
@@ -362,14 +371,14 @@ func _build_level_1_coffee_house() -> void:
 
 	_spawn_player(Vector3(0, 0.1, 2.5))
 	_spawn_enemies([
-		{ "pos": Vector3(-5.5, 0.1, -23.5), "floor": 0 },
-		{ "pos": Vector3(4.5, 0.1, -16.5), "floor": 0 },
+		{ "pos": Vector3(0.5, 0.1, -11.0), "floor": 0 },   # Close guard: fight bare-handed to loot Baseball Bat!
+		{ "pos": Vector3(-5.5, 0.1, -20.5), "floor": 0 },  # Counter guard: eliminate with Bat to loot M416 Rifle!
 		{ "pos": Vector3(1.5, SECOND_FLOOR_Y + 0.1, -22.5), "floor": 1 },
 		{ "pos": Vector3(-5.5, SECOND_FLOOR_Y + 0.1, -16.5), "floor": 1 }
 	])
-	lbl_stage.text = "LEVEL 1: INDIAN COFFEE HOUSE (SATNA)"
-	lbl_banner.text = "LEVEL 1 • BREACH INDIAN COFFEE HOUSE!"
-	get_tree().create_timer(2.8).timeout.connect(func(): lbl_banner.text = "")
+	lbl_stage.text = "LEVEL 1/5: INDIAN COFFEE HOUSE (SATNA)"
+	lbl_banner.text = "UNARMED! PUNCH FIRST HOSTILE TO LOOT BASEBALL BAT!"
+	get_tree().create_timer(3.5).timeout.connect(func(): lbl_banner.text = "")
 
 # =====================================================================
 # LEVEL 2: OPERATION SATNA JUNCTION (RAILWAY STATION + TRAIN + OVERBRIDGE)
@@ -588,6 +597,72 @@ func _build_hud() -> void:
 	_add_touch_btn(canvas, "GUN/BAT", Vector2(972, 446), Vector2(76, 58), func(): if player: player.toggle_weapon(), func(): pass)
 	_add_touch_btn(canvas, "RLD", Vector2(972, 520), Vector2(76, 56), func(): if player: player.start_reload(), func(): pass)
 
+	# --- CINEMATIC STORY INTRODUCTION OVERLAY (5 SATNA LOCATIONS UNDER ATTACK!) ---
+	if not intro_shown:
+		intro_overlay = ColorRect.new()
+		intro_overlay.color = Color(0.04, 0.06, 0.1, 0.88)
+		intro_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+		canvas.add_child(intro_overlay)
+
+		var card := PanelContainer.new()
+		card.position = Vector2(210, 85)
+		card.size = Vector2(860, 540)
+		var cstyle := StyleBoxFlat.new()
+		cstyle.bg_color = Color(0.07, 0.1, 0.16, 0.96)
+		cstyle.border_color = Color(0.96, 0.65, 0.1, 0.9)
+		cstyle.set_border_width_all(3)
+		cstyle.set_corner_radius_all(18)
+		cstyle.set_content_margin_all(28)
+		card.add_theme_stylebox_override("panel", cstyle)
+		intro_overlay.add_child(card)
+
+		var vbox := VBoxContainer.new()
+		vbox.add_theme_constant_override("separation", 14)
+		card.add_child(vbox)
+
+		var badge := Label.new()
+		badge.text = "🚨 BREAKING ALERT • SATNA, MADHYA PRADESH (MP-19)"
+		badge.modulate = Color(1.0, 0.35, 0.25)
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vbox.add_child(badge)
+
+		var title := Label.new()
+		title.text = "OPERATION SATNA SHIELD"
+		title.add_theme_font_size_override("font_size", 36)
+		title.modulate = Color(1.0, 0.82, 0.2)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vbox.add_child(title)
+
+		var story := Label.new()
+		story.text = "Satna shahar par terrorists ka hamla hua hai! Unhone Satna ki 5 badi jagahon par kabza kar liya hai:\n\n" + \
+			"  1. Indian Coffee House (Semariya Chowk) — LEVEL 1\n" + \
+			"  2. Satna Junction Railway Station — LEVEL 2\n" + \
+			"  3. Shri Venkatesh Mandir  |  4. Jagatdev Talab  |  5. Satna Cement Works\n\n" + \
+			"MISSION BRIEFING:\n" + \
+			"• Shuruat mein tumhare paas KOI WEAPON NAHI hai (Empty Hands)!\n" + \
+			"• Pehle terrorist ko hand-to-hand fight se harao → BASEBALL BAT milega!\n" + \
+			"• Doosre terrorist ko Bat se eliminate karo → M416 RIFLE & AMMO milega!\n" + \
+			"• Sabhi terrorists ko khatam karke Satna ko safe karo!"
+		story.autowrap_mode = TextServer.AUTOWRAP_WORD
+		story.add_theme_font_size_override("font_size", 18)
+		vbox.add_child(story)
+
+		var start_btn := Button.new()
+		start_btn.text = "▶ START MISSION — SAVE SATNA (LEVEL 1)"
+		start_btn.custom_minimum_size = Vector2(460, 62)
+		var bstyle := StyleBoxFlat.new()
+		bstyle.bg_color = Color(0.92, 0.45, 0.08, 1.0)
+		bstyle.set_corner_radius_all(12)
+		start_btn.add_theme_stylebox_override("normal", bstyle)
+		start_btn.add_theme_font_size_override("font_size", 22)
+		start_btn.pressed.connect(func():
+			intro_shown = true
+			intro_overlay.visible = false
+			if player:
+				player.controls_enabled = true
+		)
+		vbox.add_child(start_btn)
+
 func _connect_player_hud() -> void:
 	var ch: Label = get_node_or_null("CanvasLayer/Crosshair")
 	player.connect("ammo_changed", func(a, r, rld):
@@ -608,8 +683,13 @@ func _connect_player_hud() -> void:
 			ch.modulate = Color(1.0, 0.2, 0.2) if locked else Color(1.0, 0.9, 0.2)
 	)
 	player.connect("weapon_changed", func(wname):
-		lbl_banner.text = "WEAPON: BASEBALL BAT (MELEE)" if wname == "bat" else "WEAPON: M416 RIFLE"
-		get_tree().create_timer(1.5).timeout.connect(func(): lbl_banner.text = "")
+		if wname == "bat":
+			lbl_banner.text = "🏏 BASEBALL BAT EQUIPPED!"
+		elif wname == "gun":
+			lbl_banner.text = "🔫 M416 ASSAULT RIFLE EQUIPPED!"
+		else:
+			lbl_banner.text = "✊ UNARMED (HAND-TO-HAND)"
+		get_tree().create_timer(1.8).timeout.connect(func(): lbl_banner.text = "")
 	)
 	player.connect("hit_confirmed", func(_killed):
 		lbl_hitmarker.visible = true
@@ -645,19 +725,30 @@ func _add_touch_btn(parent: Node, txt: String, pos: Vector2, sz: Vector2, on_dow
 
 func _on_enemy_eliminated(_e) -> void:
 	enemies_remaining -= 1
+	kills_this_level += 1
 	score += 250
 	lbl_enemies.text = "HOSTILES LEFT: %d / %d  |  SCORE: %d" % [enemies_remaining, total_enemies, score]
-	if enemies_remaining > 0:
+
+	# Weapon Loot Progression!
+	if current_level == 1 and kills_this_level == 1 and player:
+		player.unlock_weapon("bat")
+		lbl_banner.text = "🏏 BASEBALL BAT LOOTED! (+250) NOW TAKE DOWN THE NEXT HOSTILE!"
+		get_tree().create_timer(2.8).timeout.connect(func(): lbl_banner.text = "")
+	elif current_level == 1 and kills_this_level == 2 and player:
+		player.unlock_weapon("gun")
+		lbl_banner.text = "🔫 M416 RIFLE + 90 AMMO LOOTED! CLIMB STAIRS TO 2ND FLOOR!"
+		get_tree().create_timer(3.0).timeout.connect(func(): lbl_banner.text = "")
+	elif enemies_remaining > 0:
 		lbl_banner.text = "HOSTILE ELIMINATED! +250"
 		get_tree().create_timer(2.0).timeout.connect(func(): lbl_banner.text = "")
 	else:
 		lbl_enemies.modulate = Color(0.3, 1.0, 0.45)
 		if current_level == 1:
-			lbl_stage.text = "LEVEL 1 CLEARED! SCORE: %d" % score
-			lbl_banner.text = "INDIAN COFFEE HOUSE SECURED! READY FOR SATNA JUNCTION!"
+			lbl_stage.text = "LEVEL 1/5 CLEARED! SCORE: %d" % score
+			lbl_banner.text = "INDIAN COFFEE HOUSE SAFE! NEXT: SATNA JUNCTION!"
 			btn_action_end.text = "NEXT: LEVEL 2 (SATNA JUNCTION) ▶"
 		else:
-			lbl_stage.text = "ALL LEVELS CLEARED! SCORE: %d" % score
-			lbl_banner.text = "VICTORY! SATNA JUNCTION SECURED!"
+			lbl_stage.text = "LEVEL 2/5 CLEARED! SCORE: %d" % score
+			lbl_banner.text = "SATNA JUNCTION SAFE! SCORE: %d" % score
 			btn_action_end.text = "↻ PLAY AGAIN"
 		btn_action_end.visible = true
