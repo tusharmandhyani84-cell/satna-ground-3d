@@ -93,7 +93,8 @@ func _ready() -> void:
 	camera.current = true
 	spring_arm.add_child(camera)
 
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	if not OS.has_feature("mobile"):
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	emit_signal("ammo_changed", ammo, reserve, false)
 	emit_signal("hp_changed", hp)
 
@@ -172,14 +173,20 @@ func _find_anim_player(node: Node) -> AnimationPlayer:
 	return null
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventScreenDrag:
+		# Mobile touchscreen 360-degree camera look anywhere on screen!
+		var touch_sens := 0.0042 if aim_mode else 0.0068
+		cam_yaw -= event.relative.x * touch_sens
+		cam_pitch = clamp(cam_pitch - event.relative.y * touch_sens, -1.05, 0.55)
+	elif event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		var sens := 0.0024 if aim_mode else 0.0036
 		cam_yaw -= event.relative.x * sens
 		cam_pitch = clamp(cam_pitch - event.relative.y * sens, -1.05, 0.55)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 			if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
-				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+				if not OS.has_feature("mobile"):
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 			else:
 				fire_weapon()
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
@@ -202,6 +209,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _toggle_stance(target: String) -> void:
 	stance = "stand" if stance == target else target
 	emit_signal("stance_changed", stance)
+
+func trigger_jump() -> void:
+	if not is_on_floor():
+		return
+	if stance != "stand":
+		_toggle_stance("stand")
+	else:
+		velocity.y = JUMP_VELOCITY
 
 func start_reload() -> void:
 	if reloading or ammo >= 30 or reserve <= 0:
