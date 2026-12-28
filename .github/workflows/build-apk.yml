@@ -31,21 +31,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android Build Tools & Platform
+      - name: Download Godot 4.3 Linux & Export Templates
         run: |
-          yes | sdkmanager --licenses || true
-          sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x Godot_v4.3-stable_linux.x86_64
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          curl -sL -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz"
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+          rm -rf godot.zip templates.tpz templates_tmp
 
-      - name: Setup Godot 4.3 with Export Templates
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: 4.3.0
-          include-templates: true
-
-      - name: Configure Godot Android Keystore & Export APK
+      - name: Configure Android Keystore & Export APK
         run: |
           mkdir -p ~/.config/godot satna-godot-game/build
           keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore ~/.config/godot/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=IN" -validity 9999 -deststoretype pkcs12
@@ -58,8 +55,8 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
-          godot --headless --path satna-godot-game --import --quit || true
-          godot --headless --path satna-godot-game --export-debug "Android" build/SatnaGround3D-Level1.apk
+          ./Godot_v4.3-stable_linux.x86_64 --headless --path satna-godot-game --import --quit || true
+          ./Godot_v4.3-stable_linux.x86_64 --headless --path satna-godot-game --export-debug "Android" build/SatnaGround3D-Level1.apk
           ls -lh satna-godot-game/build/SatnaGround3D-Level1.apk
 
       - name: Upload SatnaGround3D-Level1.apk
