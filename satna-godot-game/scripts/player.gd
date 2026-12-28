@@ -1,0 +1,384 @@
+extends CharacterBody3D
+
+signal ammo_changed(ammo: int, reserve: int, reloading: bool)
+signal hp_changed(hp: int)
+signal stance_changed(stance_name: String)
+signal player_died()
+signal hit_confirmed(killed: bool)
+
+const WALK_SPEED := 4.6
+const SPRINT_SPEED := 7.6
+const CROUCH_SPEED := 2.6
+const PRONE_SPEED := 1.7
+const JUMP_VELOCITY := 6.6
+const GRAVITY := 18.0
+
+var hp := 100
+var ammo := 30
+var reserve := 90
+var reloading := false
+var reload_timer := 0.0
+var fire_cooldown := 0.0
+var flash_timer := 0.0
+var aim_mode := false
+var stance := "stand" # "stand", "crouch", "prone"
+
+var cam_yaw := 0.0
+var cam_pitch := -0.22
+var step_timer := 0.0
+var touch_move_x := 0.0
+var touch_move_z := 0.0
+
+var sfx_gun: AudioStreamPlayer
+var sfx_reload: AudioStreamPlayer
+var sfx_step: AudioStreamPlayer
+var sfx_hit: AudioStreamPlayer
+var sfx_hurt: AudioStreamPlayer
+
+var model_pivot: Node3D
+var anim_player: AnimationPlayer
+var rifle_node: Node3D
+var muzzle_flash: MeshInstance3D
+var muzzle_light: OmniLight3D
+var cam_pivot: Node3D
+var spring_arm: SpringArm3D
+var camera: Camera3D
+var col_shape: CollisionShape3D
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1
+	floor_max_angle = deg_to_rad(55.0)
+	floor_snap_length = 0.45
+
+	# Solid Capsule Collider
+	col_shape = CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.42
+	cap.height = 1.78
+	col_shape.shape = cap
+	col_shape.position = Vector3(0, 0.89, 0)
+	add_child(col_shape)
+
+	# Visual Pivot for Soldier.glb
+	model_pivot = Node3D.new()
+	add_child(model_pivot)
+
+	if ResourceLoader.exists("res://assets/Soldier.glb"):
+		var scene: PackedScene = load("res://assets/Soldier.glb")
+		if scene:
+			var soldier := scene.instantiate()
+			soldier.rotation.y = PI
+			model_pivot.add_child(soldier)
+			anim_player = _find_anim_player(soldier)
+			if anim_player and anim_player.has_animation("Idle"):
+				anim_player.play("Idle")
+
+	# Attach Visible 3D M416 Tactical Rifle + Muzzle Flash
+	_build_rifle()
+	_setup_audio()
+
+	# 3rd-Person SpringArm Camera (Zero wall-clipping!)
+	cam_pivot = Node3D.new()
+	cam_pivot.position = Vector3(0.38, 1.55, 0)
+	add_child(cam_pivot)
+
+	spring_arm = SpringArm3D.new()
+	spring_arm.spring_length = 4.0
+	spring_arm.collision_mask = 1
+	cam_pivot.add_child(spring_arm)
+
+	camera = Camera3D.new()
+	camera.fov = 62.0
+	camera.current = true
+	spring_arm.add_child(camera)
+
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	emit_signal("ammo_changed", ammo, reserve, false)
+	emit_signal("hp_changed", hp)
+
+func _setup_audio() -> void:
+	sfx_gun = _make_sfx("res://sounds/gunshot.wav", -2.0)
+	sfx_reload = _make_sfx("res://sounds/reload.wav", -3.0)
+	sfx_step = _make_sfx("res://sounds/footstep.wav", -4.0)
+	sfx_hit = _make_sfx("res://sounds/hitmarker.wav", -2.0)
+	sfx_hurt = _make_sfx("res://sounds/player_hit.wav", -2.0)
+
+func _make_sfx(path: String, vol_db: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	if ResourceLoader.exists(path):
+		p.stream = load(path)
+	p.volume_db = vol_db
+	add_child(p)
+	return p
+
+func _build_rifle() -> void:
+	rifle_node = Node3D.new()
+	rifle_node.position = Vector3(0.28, 1.28, 0.38)
+	model_pivot.add_child(rifle_node)
+
+	var gun_mat := StandardMaterial3D.new()
+	gun_mat.albedo_color = Color(0.11, 0.13, 0.16)
+	gun_mat.metallic = 0.8
+	gun_mat.roughness = 0.3
+
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.08, 0.13, 0.56)
+	bm.material = gun_mat
+	body.mesh = bm
+	rifle_node.add_child(body)
+
+	var barrel := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.02
+	cy.bottom_radius = 0.02
+	cy.height = 0.42
+	cy.material = gun_mat
+	barrel.mesh = cy
+	barrel.rotation.x = PI * 0.5
+	barrel.position = Vector3(0, 0.02, 0.46)
+	rifle_node.add_child(barrel)
+
+	muzzle_flash = MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.14
+	sm.height = 0.28
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(1.0, 0.92, 0.4)
+	fm.emission_enabled = true
+	fm.emission = Color(1.0, 0.8, 0.2)
+	fm.emission_energy_multiplier = 6.0
+	sm.material = fm
+	muzzle_flash.mesh = sm
+	muzzle_flash.position = Vector3(0, 0.02, 0.72)
+	muzzle_flash.visible = false
+	rifle_node.add_child(muzzle_flash)
+
+	muzzle_light = OmniLight3D.new()
+	muzzle_light.light_color = Color(1.0, 0.75, 0.2)
+	muzzle_light.light_energy = 0.0
+	muzzle_light.omni_range = 10.0
+	muzzle_light.position = Vector3(0, 0.05, 0.78)
+	rifle_node.add_child(muzzle_light)
+
+func _find_anim_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node
+	for child in node.get_children():
+		var found := _find_anim_player(child)
+		if found:
+			return found
+	return null
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		var sens := 0.0024 if aim_mode else 0.0036
+		cam_yaw -= event.relative.x * sens
+		cam_pitch = clamp(cam_pitch - event.relative.y * sens, -1.05, 0.55)
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			if Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
+				Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+			else:
+				fire_weapon()
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			aim_mode = !aim_mode
+	elif event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+			KEY_ENTER, KEY_KP_ENTER, KEY_F:
+				fire_weapon()
+			KEY_R:
+				start_reload()
+			KEY_V:
+				aim_mode = !aim_mode
+			KEY_C:
+				_toggle_stance("crouch")
+			KEY_Z:
+				_toggle_stance("prone")
+
+func _toggle_stance(target: String) -> void:
+	stance = "stand" if stance == target else target
+	emit_signal("stance_changed", stance)
+
+func start_reload() -> void:
+	if reloading or ammo >= 30 or reserve <= 0:
+		return
+	reloading = true
+	reload_timer = 1.1
+	if sfx_reload and sfx_reload.stream:
+		sfx_reload.play()
+	emit_signal("ammo_changed", ammo, reserve, true)
+
+func _spawn_tracer(start_pos: Vector3, end_pos: Vector3, color: Color) -> void:
+	var dist := start_pos.distance_to(end_pos)
+	if dist < 0.2:
+		return
+	var tracer := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.035, 0.035, dist)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 5.0
+	box.material = mat
+	tracer.mesh = box
+	get_parent().add_child(tracer)
+	tracer.global_position = (start_pos + end_pos) * 0.5
+	tracer.look_at(end_pos, Vector3.UP)
+	get_tree().create_timer(0.07).timeout.connect(tracer.queue_free)
+
+func fire_weapon() -> void:
+	if reloading or fire_cooldown > 0.0 or hp <= 0:
+		return
+	if ammo <= 0:
+		start_reload()
+		return
+
+	ammo -= 1
+	fire_cooldown = 0.14
+	cam_pitch = clamp(cam_pitch + 0.016, -1.05, 0.55)
+	muzzle_flash.visible = true
+	muzzle_light.light_energy = 8.0
+	flash_timer = 0.07
+	if sfx_gun and sfx_gun.stream:
+		sfx_gun.pitch_scale = randf_range(0.95, 1.05)
+		sfx_gun.play()
+	# Face aim direction when firing
+	model_pivot.rotation.y = cam_yaw + PI
+	emit_signal("ammo_changed", ammo, reserve, false)
+
+	var vp := get_viewport().get_visible_rect().size
+	var from := camera.project_ray_origin(vp * 0.5)
+	var to := from + camera.project_ray_normal(vp * 0.5) * 65.0
+
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.exclude = [self.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+
+	var end_point := to
+	if hit and hit.has("position"):
+		end_point = hit["position"]
+		var col = hit["collider"]
+		if col and col.has_method("take_damage"):
+			var killed: bool = col.take_damage(34)
+			if sfx_hit and sfx_hit.stream:
+				sfx_hit.play()
+			emit_signal("hit_confirmed", killed)
+
+	_spawn_tracer(muzzle_flash.global_position, end_point, Color(1.0, 0.92, 0.35))
+
+func take_damage(amount: int) -> void:
+	if hp <= 0:
+		return
+	var mult := 0.45 if stance == "prone" else (0.7 if stance == "crouch" else 1.0)
+	hp = max(0, hp - int(round(amount * mult)))
+	if sfx_hurt and sfx_hurt.stream:
+		sfx_hurt.play()
+	emit_signal("hp_changed", hp)
+	if hp <= 0:
+		emit_signal("player_died")
+
+func _physics_process(delta: float) -> void:
+	if hp <= 0:
+		return
+
+	if fire_cooldown > 0.0:
+		fire_cooldown -= delta
+
+	if flash_timer > 0.0:
+		flash_timer -= delta
+		if flash_timer <= 0.0:
+			muzzle_flash.visible = false
+			muzzle_light.light_energy = 0.0
+
+	if reloading:
+		reload_timer -= delta
+		if reload_timer <= 0.0:
+			var take: int = mini(30 - ammo, reserve)
+			ammo += take
+			reserve -= take
+			reloading = false
+			emit_signal("ammo_changed", ammo, reserve, false)
+
+	# Gravity & Jump
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	elif Input.is_key_pressed(KEY_SPACE):
+		if stance != "stand":
+			_toggle_stance("stand")
+		else:
+			velocity.y = JUMP_VELOCITY
+
+	# BOTH Arrow Keys AND WASD Movement!
+	var move_right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	var move_left := Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	var move_back := Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	var move_fwd := Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+
+	var in_x := (1.0 if move_right else 0.0) - (1.0 if move_left else 0.0) + touch_move_x
+	var in_z := (1.0 if move_back else 0.0) - (1.0 if move_fwd else 0.0) + touch_move_z
+	var input_dir := Vector3(in_x, 0, in_z)
+	if input_dir.length() > 1.0:
+		input_dir = input_dir.normalized()
+	var move_dir := input_dir.rotated(Vector3.UP, cam_yaw)
+
+	# Keyboard Q / E also rotate camera if not using mouse
+	if Input.is_key_pressed(KEY_Q):
+		cam_yaw += 2.2 * delta
+	if Input.is_key_pressed(KEY_E):
+		cam_yaw -= 2.2 * delta
+
+	var sprinting := Input.is_key_pressed(KEY_SHIFT) and stance == "stand" and not aim_mode
+	var speed := PRONE_SPEED if stance == "prone" else (CROUCH_SPEED if stance == "crouch" else (SPRINT_SPEED if sprinting else WALK_SPEED))
+
+	if move_dir.length() > 0.1:
+		velocity.x = move_dir.x * speed
+		velocity.z = move_dir.z * speed
+		var target_y := atan2(move_dir.x, move_dir.z)
+		model_pivot.rotation.y = lerp_angle(model_pivot.rotation.y, target_y, min(1.0, delta * 12.0))
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, speed * 10.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, speed * 10.0 * delta)
+
+	move_and_slide()
+
+	# Crisp Footstep Audio synced to Walking / Sprinting / Crawling!
+	var horiz_spd := Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and horiz_spd > 0.5:
+		step_timer -= delta
+		if step_timer <= 0.0:
+			if sfx_step and sfx_step.stream:
+				sfx_step.pitch_scale = randf_range(0.88, 1.12)
+				sfx_step.play()
+			step_timer = 0.28 if sprinting else (0.55 if stance == "prone" else 0.42)
+	else:
+		step_timer = minf(step_timer, 0.05)
+
+	# Smooth Stance Visuals (Stand / Crouch / Prone - Letkar Chalna!)
+	var target_rx := (PI * 0.46) if stance == "prone" else (0.22 if stance == "crouch" else 0.0)
+	var target_py := 0.25 if stance == "prone" else (-0.2 if stance == "crouch" else 0.0)
+	var target_cam_y := 0.65 if stance == "prone" else (1.12 if stance == "crouch" else 1.55)
+	model_pivot.rotation.x = lerp(model_pivot.rotation.x, target_rx, min(1.0, delta * 10.0))
+	model_pivot.position.y = lerp(model_pivot.position.y, target_py, min(1.0, delta * 10.0))
+
+	cam_pivot.position.y = lerp(cam_pivot.position.y, target_cam_y, min(1.0, delta * 10.0))
+	cam_pivot.rotation.y = cam_yaw
+	cam_pivot.rotation.x = cam_pitch
+	spring_arm.spring_length = lerp(spring_arm.spring_length, 2.2 if aim_mode else 4.0, min(1.0, delta * 10.0))
+
+	# Skeletal Animation
+	if anim_player:
+		var spd := Vector2(velocity.x, velocity.z).length()
+		if spd > 5.0 and anim_player.has_animation("Run"):
+			if anim_player.current_animation != "Run":
+				anim_player.play("Run", 0.15)
+		elif spd > 0.35 and anim_player.has_animation("Walk"):
+			if anim_player.current_animation != "Walk":
+				anim_player.play("Walk", 0.15)
+		elif anim_player.has_animation("Idle"):
+			if anim_player.current_animation != "Idle":
+				anim_player.play("Idle", 0.2)
