@@ -197,16 +197,16 @@ func _physics_process(delta: float) -> void:
 
 		fire_cd -= delta
 		if fire_cd <= 0.0:
-			fire_cd = randf_range(0.95, 1.55)
+			fire_cd = randf_range(1.65, 2.45)
 			muzzle_flash.visible = true
 			flash_timer = 0.09
 			if sfx_shot and sfx_shot.stream:
 				sfx_shot.pitch_scale = randf_range(0.92, 1.08)
 				sfx_shot.play()
-			var aim_target := player_ref.global_position + Vector3(randf_range(-0.4, 0.4), 1.15, randf_range(-0.4, 0.4))
+			var aim_target := player_ref.global_position + Vector3(randf_range(-0.5, 0.5), 1.15, randf_range(-0.5, 0.5))
 			_spawn_red_tracer(muzzle_flash.global_position, aim_target)
-			if randf() < 0.45 and player_ref.has_method("take_damage"):
-				player_ref.take_damage(9)
+			if randf() < 0.32 and player_ref.has_method("take_damage"):
+				player_ref.take_damage(5)
 	else:
 		# Active Guard Patrol inside Indian Coffee House!
 		patrol_timer -= delta
