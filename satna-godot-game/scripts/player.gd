@@ -27,9 +27,13 @@ var fire_cooldown := 0.0
 var flash_timer := 0.0
 var aim_mode := false
 var stance := "stand" # "stand", "crouch", "prone"
-var weapon_mode := "gun" # "gun" (M416) or "bat" (Baseball Bat melee)
+var weapon_mode := "fists" # Progression: "fists" -> unlock "bat" -> unlock "gun"
+var has_bat := false
+var has_gun := false
 var bat_swing_timer := 0.0
+var punch_timer := 0.0
 var locked_enemy: Node3D = null
+var controls_enabled := false # Locked during Story Intro screen!
 
 var cam_yaw := 0.0
 var cam_pitch := -0.22
@@ -129,6 +133,7 @@ func _make_sfx(path: String, vol_db: float) -> AudioStreamPlayer:
 func _build_rifle() -> void:
 	rifle_node = Node3D.new()
 	rifle_node.position = Vector3(0.28, 1.28, 0.38)
+	rifle_node.visible = false # Starts UNARMED! Unlocked after 2nd elimination
 	model_pivot.add_child(rifle_node)
 
 	var gun_mat := StandardMaterial3D.new()
@@ -254,18 +259,61 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				toggle_weapon()
 
-func toggle_weapon() -> void:
-	weapon_mode = "bat" if weapon_mode == "gun" else "gun"
+func unlock_weapon(w: String) -> void:
+	if w == "bat" and not has_bat:
+		has_bat = true
+		weapon_mode = "bat"
+	elif w == "gun" and not has_gun:
+		has_gun = true
+		weapon_mode = "gun"
+		ammo = 30
+		reserve = 90
+		emit_signal("ammo_changed", ammo, reserve, false)
 	rifle_node.visible = (weapon_mode == "gun")
 	bat_node.visible = (weapon_mode == "bat")
 	emit_signal("weapon_changed", weapon_mode)
 
-func swing_bat() -> void:
-	if fire_cooldown > 0.0 or hp <= 0:
+func toggle_weapon() -> void:
+	if weapon_mode == "fists":
+		if has_bat:
+			weapon_mode = "bat"
+		elif has_gun:
+			weapon_mode = "gun"
+	elif weapon_mode == "bat":
+		weapon_mode = "gun" if has_gun else "fists"
+	else:
+		weapon_mode = "bat" if has_bat else "fists"
+	rifle_node.visible = (weapon_mode == "gun")
+	bat_node.visible = (weapon_mode == "bat")
+	emit_signal("weapon_changed", weapon_mode)
+
+func punch_attack() -> void:
+	if not controls_enabled or fire_cooldown > 0.0 or hp <= 0:
 		return
-	fire_cooldown = 0.38
+	fire_cooldown = 0.32
+	punch_timer = 0.22
+	model_pivot.rotation.y = cam_yaw + PI
+	if sfx_bat and sfx_bat.stream:
+		sfx_bat.pitch_scale = randf_range(1.25, 1.45)
+		sfx_bat.play()
+	for node in get_parent().get_children():
+		if node != self and node.has_method("take_damage") and "alive" in node and node.alive:
+			var d := global_position.distance_to(node.global_position)
+			if d < 3.4 and absf(node.global_position.y - global_position.y) < 1.8:
+				var killed: bool = node.take_damage(50) # 2 bare-hand punches knock down first hostile!
+				if sfx_hit and sfx_hit.stream:
+					sfx_hit.play()
+				emit_signal("hit_confirmed", killed)
+				break
+
+func swing_bat() -> void:
+	if not controls_enabled or fire_cooldown > 0.0 or hp <= 0:
+		return
+	if not has_bat:
+		punch_attack()
+		return
+	fire_cooldown = 0.36
 	bat_swing_timer = 0.28
-	# Temporarily show bat during melee strike even if holding gun!
 	bat_node.visible = true
 	rifle_node.visible = false
 	model_pivot.rotation.y = cam_yaw + PI
@@ -273,11 +321,10 @@ func swing_bat() -> void:
 		sfx_bat.pitch_scale = randf_range(0.92, 1.08)
 		sfx_bat.play()
 
-	# Hit any alive enemy within 3.2m melee reach!
 	for node in get_parent().get_children():
 		if node != self and node.has_method("take_damage") and "alive" in node and node.alive:
 			var d := global_position.distance_to(node.global_position)
-			if d < 3.2 and absf(node.global_position.y - global_position.y) < 1.8:
+			if d < 3.5 and absf(node.global_position.y - global_position.y) < 1.8:
 				var killed: bool = node.take_damage(75)
 				if sfx_hit and sfx_hit.stream:
 					sfx_hit.play()
@@ -353,8 +400,16 @@ func _find_locked_enemy() -> Node3D:
 	return best_enemy
 
 func fire_weapon() -> void:
+	if not controls_enabled:
+		return
+	if weapon_mode == "fists":
+		punch_attack()
+		return
 	if weapon_mode == "bat":
 		swing_bat()
+		return
+	if not has_gun:
+		punch_attack()
 		return
 	if reloading or fire_cooldown > 0.0 or hp <= 0:
 		return
@@ -418,8 +473,14 @@ func take_damage(amount: int) -> void:
 		emit_signal("player_died")
 
 func _physics_process(delta: float) -> void:
-	if hp <= 0:
+	if hp <= 0 or not controls_enabled:
 		return
+
+	if punch_timer > 0.0:
+		punch_timer -= delta
+		model_pivot.position.z = sin((punch_timer / 0.22) * PI) * 0.28
+		if punch_timer <= 0.0:
+			model_pivot.position.z = 0.0
 
 	# Tactical Cover Auto-Health Regen after 3.5s out of fire!
 	time_since_hit += delta
