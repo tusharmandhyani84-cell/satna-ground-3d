@@ -28,6 +28,8 @@ var cam_pitch := -0.22
 var step_timer := 0.0
 var touch_move_x := 0.0
 var touch_move_z := 0.0
+var active_look_touch := -1
+var touch_drag_dist := 0.0
 
 var sfx_gun: AudioStreamPlayer
 var sfx_reload: AudioStreamPlayer
@@ -173,11 +175,24 @@ func _find_anim_player(node: Node) -> AnimationPlayer:
 	return null
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenDrag:
-		# Mobile touchscreen 360-degree camera look anywhere on screen!
-		var touch_sens := 0.0042 if aim_mode else 0.0068
-		cam_yaw -= event.relative.x * touch_sens
-		cam_pitch = clamp(cam_pitch - event.relative.y * touch_sens, -1.05, 0.55)
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if active_look_touch == -1:
+				active_look_touch = event.index
+				touch_drag_dist = 0.0
+		else:
+			if event.index == active_look_touch:
+				# Tap anywhere on open screen (not a drag) -> SHOOT!
+				if touch_drag_dist < 18.0:
+					fire_weapon()
+				active_look_touch = -1
+	elif event is InputEventScreenDrag:
+		if event.index == active_look_touch or active_look_touch == -1:
+			touch_drag_dist += event.relative.length()
+			# Mobile touchscreen 360-degree camera look anywhere on screen!
+			var touch_sens := 0.0042 if aim_mode else 0.0068
+			cam_yaw -= event.relative.x * touch_sens
+			cam_pitch = clamp(cam_pitch - event.relative.y * touch_sens, -1.05, 0.55)
 	elif event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		var sens := 0.0024 if aim_mode else 0.0036
 		cam_yaw -= event.relative.x * sens
@@ -268,23 +283,46 @@ func fire_weapon() -> void:
 
 	var vp := get_viewport().get_visible_rect().size
 	var from := camera.project_ray_origin(vp * 0.5)
-	var to := from + camera.project_ray_normal(vp * 0.5) * 65.0
+	var ray_dir := camera.project_ray_normal(vp * 0.5)
+	var to := from + ray_dir * 65.0
 
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.exclude = [self.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 
 	var end_point := to
+	var hit_enemy := false
 	if hit and hit.has("position"):
 		end_point = hit["position"]
 		var col = hit["collider"]
 		if col and col.has_method("take_damage"):
-			var killed: bool = col.take_damage(34)
+			var killed: bool = col.take_damage(40)
+			hit_enemy = true
 			if sfx_hit and sfx_hit.stream:
 				sfx_hit.play()
 			emit_signal("hit_confirmed", killed)
 
+	# Mobile-Friendly Tactical Aim-Assist: check nearby visible enemy near crosshair!
+	if not hit_enemy:
+		var max_d := from.distance_to(end_point)
+		for node in get_parent().get_children():
+			if node != self and node.has_method("take_damage") and "alive" in node and node.alive:
+				var e_center: Vector3 = node.global_position + Vector3(0, 1.15, 0)
+				var to_e := e_center - from
+				var proj := to_e.dot(ray_dir)
+				if proj > 0.5 and proj < max_d + 0.4:
+					var closest := from + ray_dir * proj
+					if closest.distance_to(e_center) < 1.05:
+						var killed: bool = node.take_damage(40)
+						end_point = e_center
+						if sfx_hit and sfx_hit.stream:
+							sfx_hit.play()
+						emit_signal("hit_confirmed", killed)
+						break
+
 	_spawn_tracer(muzzle_flash.global_position, end_point, Color(1.0, 0.92, 0.35))
+	if ammo <= 0 and reserve > 0:
+		start_reload()
 
 func take_damage(amount: int) -> void:
 	if hp <= 0:
