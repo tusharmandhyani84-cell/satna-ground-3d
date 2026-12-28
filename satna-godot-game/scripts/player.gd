@@ -13,7 +13,10 @@ const PRONE_SPEED := 1.7
 const JUMP_VELOCITY := 6.6
 const GRAVITY := 18.0
 
-var hp := 100
+var hp := 150
+var max_hp := 150
+var time_since_hit := 0.0
+var regen_accum := 0.0
 var ammo := 30
 var reserve := 90
 var reloading := false
@@ -327,6 +330,7 @@ func fire_weapon() -> void:
 func take_damage(amount: int) -> void:
 	if hp <= 0:
 		return
+	time_since_hit = 0.0
 	var mult := 0.45 if stance == "prone" else (0.7 if stance == "crouch" else 1.0)
 	hp = max(0, hp - int(round(amount * mult)))
 	if sfx_hurt and sfx_hurt.stream:
@@ -338,6 +342,16 @@ func take_damage(amount: int) -> void:
 func _physics_process(delta: float) -> void:
 	if hp <= 0:
 		return
+
+	# Tactical Cover Auto-Health Regen after 3.5s out of fire!
+	time_since_hit += delta
+	if time_since_hit > 3.5 and hp < max_hp:
+		regen_accum += delta * 12.0
+		if regen_accum >= 1.0:
+			var heal := int(regen_accum)
+			regen_accum -= heal
+			hp = mini(max_hp, hp + heal)
+			emit_signal("hp_changed", hp)
 
 	if fire_cooldown > 0.0:
 		fire_cooldown -= delta
