@@ -22,6 +22,7 @@ jobs:
           curl -sL -o satna-godot-game/textures/hardwood2_diffuse.jpg "$BASE/hardwood2_diffuse.jpg"
           curl -sL -o satna-godot-game/textures/hardwood2_bump.jpg "$BASE/hardwood2_bump.jpg"
           curl -sL -o satna-godot-game/textures/grass.jpg "$BASE/terrain/grasslight-big.jpg"
+          curl -sL -o satna-godot-game/textures/sky_sunset.hdr "$BASE/equirectangular/venice_sunset_1k.hdr"
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
